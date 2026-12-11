@@ -1,0 +1,48 @@
+name: Posts de nicho en X (curiosidades, mascotas, excavaciones)
+# Lo lanza reloj.yml a las 11, 16 y 21 h de Madrid. Cada cuenta sin claves se salta sola.
+on:
+  workflow_dispatch:
+    inputs:
+      cuenta:
+        description: "curiosidades | mascotas | excavaciones | todas"
+        default: "todas"
+      solo_prueba:
+        description: "1 = generar sin publicar"
+        default: "1"
+permissions:
+  contents: write
+concurrency:
+  group: nichos
+  cancel-in-progress: false
+jobs:
+  publicar:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install requests-oauthlib
+      - run: python nichos.py "${{ github.event.inputs.cuenta || 'todas' }}"
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          PEXELS_API_KEY: ${{ secrets.PEXELS_API_KEY }}
+          X_CUR_API_KEY: ${{ secrets.X_CUR_API_KEY }}
+          X_CUR_API_SECRET: ${{ secrets.X_CUR_API_SECRET }}
+          X_CUR_ACCESS_TOKEN: ${{ secrets.X_CUR_ACCESS_TOKEN }}
+          X_CUR_ACCESS_SECRET: ${{ secrets.X_CUR_ACCESS_SECRET }}
+          X_MAS_API_KEY: ${{ secrets.X_MAS_API_KEY }}
+          X_MAS_API_SECRET: ${{ secrets.X_MAS_API_SECRET }}
+          X_MAS_ACCESS_TOKEN: ${{ secrets.X_MAS_ACCESS_TOKEN }}
+          X_MAS_ACCESS_SECRET: ${{ secrets.X_MAS_ACCESS_SECRET }}
+          X_EXC_API_KEY: ${{ secrets.X_EXC_API_KEY }}
+          X_EXC_API_SECRET: ${{ secrets.X_EXC_API_SECRET }}
+          X_EXC_ACCESS_TOKEN: ${{ secrets.X_EXC_ACCESS_TOKEN }}
+          X_EXC_ACCESS_SECRET: ${{ secrets.X_EXC_ACCESS_SECRET }}
+          SOLO_PRUEBA: ${{ github.event.inputs.solo_prueba || '0' }}
+      - name: Guardar lo publicado (para no repetir)
+        if: always()
+        run: |
+          git config user.name "agente-ia" && git config user.email "agente@users.noreply.github.com"
+          git add nichos_usados.json 2>/dev/null || true
+          git diff --cached --quiet || { git commit -m "Nichos: publicados $(date +%F-%H)" && git pull --rebase && git push; }
